@@ -37,6 +37,7 @@
                                         <option value="">Pilih posisi</option>
                                         <option value="dosen">Dosen</option>
                                         <option value="tendik">Tendik</option>
+                                        <!-- <option value="kaprodi">Kaprodi</option> -->
                                     </select>
                                 </div>
                                 <div class="form-group">

@@ -1,9 +1,9 @@
 <?php
-
 namespace App\Http\Controllers;
 
 use App\Models\Dosen;
 use App\Models\Fakultas;
+use App\Models\Jad;
 use App\Models\Organisasi;
 use App\Models\Pelatihan;
 use App\Models\PendidikanDosen;
@@ -143,18 +143,18 @@ class DosenController extends Controller
         $dosen->gelar_belakang = $request->gelar_belakang;
         $dosen->no_hp          = $request->no_hp;
         $dosen->NIK            = $request->nik;
-        $tempatTanggal = explode(',', $request->tempat_tanggal_lahir);
+        $tempatTanggal         = explode(',', $request->tempat_tanggal_lahir);
 
         // Ambil tempat lahir
         $dosen->tempat_lahir = trim($tempatTanggal[0] ?? '');
 
         // Ambil tanggal lahir jika ada dan valid
         $tanggalLahirString = trim($tempatTanggal[1] ?? '');
-        $formatTanggal = '0000'; // default
+        $formatTanggal      = '0000'; // default
 
-        if (!empty($tanggalLahirString) && strtotime($tanggalLahirString)) {
-            $tanggalLahir = Carbon::parse($tanggalLahirString);
-            $formatTanggal = $tanggalLahir->format('md'); // e.g. "0315"
+        if (! empty($tanggalLahirString) && strtotime($tanggalLahirString)) {
+            $tanggalLahir         = Carbon::parse($tanggalLahirString);
+            $formatTanggal        = $tanggalLahir->format('md'); // e.g. "0315"
             $dosen->tanggal_lahir = $tanggalLahir->format('Y-m-d');
         } else {
             $dosen->tanggal_lahir = null;
@@ -162,12 +162,12 @@ class DosenController extends Controller
 
         $tahunNow = now()->format('y'); // Ambil 2 digit tahun sekarang, e.g. "25"
 
-        $dosen->nidn = $tahunNow . $formatTanggal;
+        $random      = str_pad(mt_rand(0, 99), 2, '0', STR_PAD_LEFT);
+        $dosen->nidn = $tahunNow . $formatTanggal . $random;
 
-        $dosen->jenis_kelamin  = $request->jenis_kelamin;
-        $dosen->status         = $request->status;
-        $dosen->agama          = $request->agama;
-
+        $dosen->jenis_kelamin = $request->jenis_kelamin;
+        $dosen->status        = $request->status;
+        $dosen->agama         = $request->agama;
 
         $dosen->jenjang_pendidikan = $request->jenjang_pendidikan;
         $dosen->perguruan          = $request->nama_perguruan;
@@ -275,7 +275,8 @@ class DosenController extends Controller
         $organisasis      = Organisasi::where('dosen_id', $dosen->user_id)->get();
         $rekognisi        = Rekognisi::where('user_id', $dosen->user_id)->get();
         $dosen_pendidikan = PendidikanDosen::where('dosen_id', $dosen->id)->get();
-
+        $jad              = Jad::with(['dosen', 'jabatanFungsional', 'golongan'])->where('dosen_id', $dosen->id)->get();
+        // dd($jad);
         return view('dosen.profile', compact(
             'dosen',
             'pelatihans',
@@ -283,13 +284,36 @@ class DosenController extends Controller
             'auth',
             'organisasis',
             'rekognisi',
-            'dosen_pendidikan'
+            'dosen_pendidikan',
+            'jad'
         ));
     }
+    public function jadstore(Request $request)
+    {
+        $validated = $request->validate([
+            'jabatan_fungsional' => 'required|exists:jabatan_fungsional,id',
+            'tmt_jabatan'        => 'required|date',
+            'golongan'           => 'required|exists:golongan,id',
+            'tmt_golongan'       => 'required|date',
+            'url_pendudukung'    => 'nullable|string',
+        ]);
+        $dosen_id = Dosen::find(Auth::id());
+        Jad::create([
+            'dosen_id'              => $dosen_id->id, // atau $request->dosen_id
+            'jabatan_fungsional_id' => $validated['jabatan_fungsional'],
+            'tmt_jabatan'           => $validated['tmt_jabatan'],
+            'golongan_id'           => $validated['golongan'],
+            'tmt_golongan'          => $validated['tmt_golongan'],
+            'url_file_pendukung'    => $validated['url_pendudukung'],
+        ]);
+
+        return back()->with('success', 'Data JAD berhasil disimpan.');
+    }
+
     public function getcv($id)
     {
-        $dosen            = Dosen::where('user_id', $id)->first();
-        $auth             = Auth::user()->id;
+        $dosen = Dosen::where('user_id', $id)->first();
+        $auth  = Auth::user()->id;
         // $pelatihans       = Pelatihan::where('dosen_id', $dosen->user_id)->get();
         // $organisasis      = Organisasi::where('dosen_id', $dosen->user_id)->get();
         // $rekognisi        = Rekognisi::where('user_id', $dosen->user_id)->get();
@@ -394,11 +418,10 @@ class DosenController extends Controller
     }
     public function searchPegawai(Request $request)
     {
-        $term = $request->term;
-        $auth = Auth::user()->id;
-        $dos = Dosen::where('user_id', $auth)->first();
+        $term        = $request->term;
+        $auth        = Auth::user()->id;
+        $dos         = Dosen::where('user_id', $auth)->first();
         $fakultasKus = Fakultas::find($dos->fakultas_id);
-
 
         $dosen = Dosen::where('nidn', 'like', "%{$term}%")
             ->orWhere('nama', 'like', "%{$term}%")
@@ -412,7 +435,7 @@ class DosenController extends Controller
         $jurusan  = $fakultas->jurusan[$dosen->jurusan_id - 1] ?? '-';
         if ($fakultasKus->id !== $fakultas->id) {
             return response()->json([
-                'error' => true,
+                'error'   => true,
                 'message' => 'Dosen tidak berada dalam fakultas yang sama.',
             ], 403);
         }
@@ -717,7 +740,7 @@ class DosenController extends Controller
 
         $dosen->save();
 
-        return redirect('dosen/' . $user->id)->with('success', 'Data dosen berhasil diperbarui.');
+        return redirect()->back()->with('success', 'Data dosen berhasil diperbarui.');
     }
     public function updateHRD(Request $request)
     {

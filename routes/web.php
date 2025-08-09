@@ -9,6 +9,7 @@ use App\Http\Controllers\Auth\AuthenticatedSessionController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\PelatihanController;
 use App\Http\Controllers\SkalaController;
+use App\Models\Dosen;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Http\Request;
 
@@ -57,6 +58,7 @@ Route::get('/jurusan/by-fakultas/{id}', [DosenController::class, 'getJurusan']);
 Route::get('/dosens/{id}', [DosenController::class, 'shows']);
 // routes/web.php
 Route::post('/dosen/updateHRD', [DosenController::class, 'updateHRD'])->name('dosen.updateHRD');
+Route::post('/jad/store', [DosenController::class, 'jadstore'])->name('jad.store');
 
 //
 // karodi
